@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ランニングカレンダー</title>
+    <!-- Tailwind CSSを読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter) とアイコンを読み込み -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* 日本語フォントとInterを適用 */
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            -webkit-tap-highlight-color: transparent; /* スマホでのタップ時のハイライトを無効化 */
+        }
+        /* モーダルの背景 */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        /* カスタムアニメーション */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes scaleIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        .animate-scaleIn {
+            animation: scaleIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div id="app" class="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
+        <!-- ヘッダー -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-gray-900 flex items-center justify-center gap-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-run w-8 h-8 text-blue-600"><circle cx="12" cy="4" r="1"/><path d="m18 21-4-4-3 1-6-6 4-4 3 1 6 6z"/><path d="m7 12-2-2"/><path d="m11 16 2 2"/></svg>
+                ランニングカレンダー
+            </h1>
+            <p class="mt-2 text-gray-600">日々のランニングを記録して、モチベーションを維持しよう！</p>
+        </header>
+
+        <!-- カレンダーコントロール -->
+        <div class="flex items-center justify-between mb-4 bg-white p-3 rounded-lg shadow-sm">
+            <button id="prev-month" class="p-2 rounded-full hover:bg-gray-100 transition-colors duration-200">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h2 id="month-year" class="text-xl font-bold text-gray-700 w-40 text-center"></h2>
+            <button id="next-month" class="p-2 rounded-full hover:bg-gray-100 transition-colors duration-200">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button id="today-btn" class="hidden sm:block ml-4 px-4 py-2 text-sm font-medium text-blue-600 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors duration-200">
+                今日
+            </button>
+        </div>
+
+        <!-- カレンダー -->
+        <div class="bg-white rounded-lg shadow-md p-4">
+            <div id="calendar-header" class="grid grid-cols-7 gap-1 text-center font-semibold text-sm text-gray-500 mb-2">
+                <!-- 曜日がここに挿入されます -->
+            </div>
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1">
+                <!-- 日付がここに挿入されます -->
+            </div>
+        </div>
+        
+        <!-- 集計データ -->
+        <div id="summary" class="mt-8 bg-white p-6 rounded-lg shadow-sm">
+            <h3 class="text-lg font-bold mb-4 text-gray-800">今月のサマリー</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                <div>
+                    <p class="text-sm text-gray-500">合計距離</p>
+                    <p id="total-distance" class="text-2xl font-bold text-blue-600">0 km</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500">合計時間</p>
+                    <p id="total-time" class="text-2xl font-bold text-green-600">0 分</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500">走行日数</p>
+                    <p id="total-days" class="text-2xl font-bold text-purple-600">0 日</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 記録入力モーダル -->
+    <div id="modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden animate-fadeIn">
+        <div class="bg-white w-full max-w-md p-6 rounded-xl shadow-2xl animate-scaleIn">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-bold text-gray-900">ランニング記録</h3>
+                <button id="close-modal" class="p-2 rounded-full text-gray-500 hover:bg-gray-200 hover:text-gray-800 transition-colors duration-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <p id="modal-date" class="mb-4 font-semibold text-gray-600"></p>
+
+            <!-- Tabs -->
+            <div class="border-b border-gray-200 mb-4">
+                <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                    <button id="plan-tab" class="whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm text-blue-600 border-blue-600">
+                        計画
+                    </button>
+                    <button id="result-tab" class="whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm text-gray-500 border-transparent hover:text-gray-700 hover:border-gray-300">
+                        結果
+                    </button>
+                </nav>
+            </div>
+
+            <form id="log-form">
+                <input type="hidden" id="log-date">
+                
+                <!-- Plan Content -->
+                <div id="plan-content">
+                    <div class="mb-4">
+                        <label for="plan-distance" class="block text-sm font-medium text-gray-700 mb-1">計画 距離 (km)</label>
+                        <input type="number" id="plan-distance" step="0.1" min="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="例: 10">
+                    </div>
+                    <div class="mb-4">
+                        <label for="plan-time" class="block text-sm font-medium text-gray-700 mb-1">計画 時間 (分)</label>
+                        <input type="number" id="plan-time" min="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="例: 60">
+                    </div>
+                    <div class="mb-6">
+                        <label for="plan-memo" class="block text-sm font-medium text-gray-700 mb-1">計画 メモ</label>
+                        <textarea id="plan-memo" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="インターバル走など"></textarea>
+                    </div>
+                </div>
+
+                <!-- Result Content -->
+                <div id="result-content" class="hidden">
+                    <div class="mb-4">
+                        <label for="result-distance" class="block text-sm font-medium text-gray-700 mb-1">結果 距離 (km)</label>
+                        <input type="number" id="result-distance" step="0.1" min="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="例: 10.2">
+                    </div>
+                    <div class="mb-4">
+                        <label for="result-time" class="block text-sm font-medium text-gray-700 mb-1">結果 時間 (分)</label>
+                        <input type="number" id="result-time" min="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="例: 58">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">ペース (分/km)</label>
+                        <div id="result-pace" class="w-full px-3 py-2 bg-gray-100 border border-gray-200 rounded-lg text-gray-700">
+                            -
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <label for="result-memo" class="block text-sm font-medium text-gray-700 mb-1">結果 メモ</label>
+                        <textarea id="result-memo" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="今日の調子やコースなど"></textarea>
+                    </div>
+                </div>
+                
+                <div class="flex justify-between items-center mt-6">
+                    <button type="button" id="delete-log" class="px-4 py-2 text-sm font-medium text-red-600 bg-red-100 hover:bg-red-200 rounded-lg transition-colors duration-200 hidden">
+                        削除
+                    </button>
+                    <button type="submit" class="w-full sm:w-auto px-6 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 要素の取得
+            const monthYearEl = document.getElementById('month-year');
+            const calendarGridEl = document.getElementById('calendar-grid');
+            const calendarHeaderEl = document.getElementById('calendar-header');
+            const prevMonthBtn = document.getElementById('prev-month');
+            const nextMonthBtn = document.getElementById('next-month');
+            const todayBtn = document.getElementById('today-btn');
+            
+            // モーダル関連要素
+            const modal = document.getElementById('modal');
+            const closeModalBtn = document.getElementById('close-modal');
+            const logForm = document.getElementById('log-form');
+            const logDateInput = document.getElementById('log-date');
+            const modalDateEl = document.getElementById('modal-date');
+            const deleteLogBtn = document.getElementById('delete-log');
+
+            // タブ関連要素
+            const planTab = document.getElementById('plan-tab');
+            const resultTab = document.getElementById('result-tab');
+            const planContent = document.getElementById('plan-content');
+            const resultContent = document.getElementById('result-content');
+
+            // フォーム入力要素
+            const planDistanceInput = document.getElementById('plan-distance');
+            const planTimeInput = document.getElementById('plan-time');
+            const planMemoInput = document.getElementById('plan-memo');
+            const resultDistanceInput = document.getElementById('result-distance');
+            const resultTimeInput = document.getElementById('result-time');
+            const resultMemoInput = document.getElementById('result-memo');
+            const resultPaceEl = document.getElementById('result-pace');
+            
+            // サマリー要素
+            const totalDistanceEl = document.getElementById('total-distance');
+            const totalTimeEl = document.getElementById('total-time');
+            const totalDaysEl = document.getElementById('total-days');
+
+            // 状態変数
+            let currentDate = new Date();
+            let runningLogs = {};
+
+            // localStorageからデータを読み込む
+            const loadLogs = () => {
+                const logs = localStorage.getItem('runningLogs');
+                if (logs) {
+                    runningLogs = JSON.parse(logs);
+                }
+            };
+
+            // localStorageにデータを保存する
+            const saveLogs = () => {
+                localStorage.setItem('runningLogs', JSON.stringify(runningLogs));
+            };
+            
+            const calculatePace = (distance, time) => {
+                if (!distance || !time || distance <= 0 || time <= 0) {
+                    return "-";
+                }
+                const paceDecimal = time / distance;
+                const minutes = Math.floor(paceDecimal);
+                const seconds = Math.round((paceDecimal - minutes) * 60);
+                return `${minutes}' ${String(seconds).padStart(2, '0')}"`;
+            };
+
+            const generateCalendar = (date) => {
+                calendarGridEl.innerHTML = '';
+                const year = date.getFullYear();
+                const month = date.getMonth();
+                
+                monthYearEl.textContent = `${year}年 ${month + 1}月`;
+
+                const firstDay = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const today = new Date();
+
+                // 曜日のヘッダーを生成
+                if(calendarHeaderEl.children.length === 0) {
+                    const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+                    weekdays.forEach(day => {
+                        const dayEl = document.createElement('div');
+                        dayEl.textContent = day;
+                        if (day === '日') dayEl.classList.add('text-red-500');
+                        if (day === '土') dayEl.classList.add('text-blue-500');
+                        calendarHeaderEl.appendChild(dayEl);
+                    });
+                }
+                
+                // 1日までの空白セルを生成
+                for (let i = 0; i < firstDay; i++) {
+                    calendarGridEl.appendChild(document.createElement('div'));
+                }
+
+                // 日付セルを生成
+                for (let i = 1; i <= daysInMonth; i++) {
+                    const dayEl = document.createElement('div');
+                    dayEl.className = 'date-cell p-1 h-24 sm:h-28 border rounded-lg flex flex-col cursor-pointer transition-all duration-200 hover:bg-gray-100 hover:shadow';
+                    dayEl.dataset.date = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                    
+                    const dayNumber = document.createElement('span');
+                    dayNumber.textContent = i;
+                    dayNumber.className = 'text-sm font-medium self-start';
+                    dayEl.appendChild(dayNumber);
+                    
+                    const logKey = dayEl.dataset.date;
+                    if (runningLogs[logKey]) {
+                        const log = runningLogs[logKey];
+                        const logInfo = document.createElement('div');
+                        logInfo.className = 'mt-1 text-xs text-left p-1 rounded-md overflow-hidden space-y-1';
+
+                        let content = '';
+                        let hasPlan = log.plan_distance || log.plan_time;
+                        let hasResult = log.result_distance || log.result_time;
+
+                        if(hasResult) {
+                            logInfo.classList.add('bg-blue-100');
+                        } else if (hasPlan) {
+                            logInfo.classList.add('bg-gray-100');
+                        }
+
+                        if (hasPlan) {
+                            content += `<div class="text-gray-500 flex justify-between items-center text-xs"><span>計画:</span> <span>${log.plan_distance || '0'}km</span></div>`;
+                        }
+                        if (hasResult) {
+                            const dist = log.result_distance || '0';
+                            const pace = calculatePace(log.result_distance, log.result_time);
+                            let resultText = `${dist}km`;
+                            if (pace !== '-') {
+                                resultText += ` (${pace}/km)`;
+                            }
+                             content += `<div class="text-blue-800 font-bold flex justify-between items-center text-xs"><span>結果:</span> <span class="text-right">${resultText}</span></div>`;
+                        }
+                        
+                        logInfo.innerHTML = content;
+                        dayEl.appendChild(logInfo);
+                    }
+
+                    // 今日の日付をハイライト
+                    if (year === today.getFullYear() && month === today.getMonth() && i === today.getDate()) {
+                        dayNumber.classList.add('bg-blue-600', 'text-white', 'rounded-full', 'w-6', 'h-6', 'flex', 'items-center', 'justify-center');
+                    }
+                    
+                    dayEl.addEventListener('click', () => openModal(dayEl.dataset.date));
+                    calendarGridEl.appendChild(dayEl);
+                }
+                
+                updateSummary(year, month);
+            };
+            
+            const updateSummary = (year, month) => {
+                let totalDistance = 0;
+                let totalTime = 0;
+                let totalDays = 0;
+                
+                const monthStr = String(month + 1).padStart(2, '0');
+                
+                for (const date in runningLogs) {
+                    if (date.startsWith(`${year}-${monthStr}`)) {
+                        const log = runningLogs[date];
+                        const resultDist = parseFloat(log.result_distance) || 0;
+                        const resultTime = parseInt(log.result_time, 10) || 0;
+                        
+                        totalDistance += resultDist;
+                        totalTime += resultTime;
+
+                        if (resultDist > 0 || resultTime > 0) {
+                            totalDays++;
+                        }
+                    }
+                }
+                
+                totalDistanceEl.textContent = `${totalDistance.toFixed(1)} km`;
+                totalTimeEl.textContent = `${totalTime} 分`;
+                totalDaysEl.textContent = `${totalDays} 日`;
+            };
+            
+            const updatePaceDisplay = () => {
+                const distance = parseFloat(resultDistanceInput.value);
+                const time = parseInt(resultTimeInput.value, 10);
+                resultPaceEl.textContent = calculatePace(distance, time);
+            };
+
+            const openModal = (dateStr) => {
+                logDateInput.value = dateStr;
+                const [year, month, day] = dateStr.split('-');
+                modalDateEl.textContent = `${year}年${month}月${day}日`;
+                
+                const log = runningLogs[dateStr];
+                if (log) {
+                    planDistanceInput.value = log.plan_distance || '';
+                    planTimeInput.value = log.plan_time || '';
+                    planMemoInput.value = log.plan_memo || '';
+                    resultDistanceInput.value = log.result_distance || '';
+                    resultTimeInput.value = log.result_time || '';
+                    resultMemoInput.value = log.result_memo || '';
+                    deleteLogBtn.classList.remove('hidden');
+                } else {
+                    logForm.reset();
+                    deleteLogBtn.classList.add('hidden');
+                }
+                
+                updatePaceDisplay();
+                switchTab('plan'); // 常に計画タブで開く
+                modal.classList.remove('hidden');
+            };
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                logForm.reset();
+                resultPaceEl.textContent = '-';
+            };
+
+            const switchTab = (tab) => {
+                if (tab === 'plan') {
+                    planTab.classList.add('text-blue-600', 'border-blue-600');
+                    planTab.classList.remove('text-gray-500', 'border-transparent', 'hover:text-gray-700', 'hover:border-gray-300');
+                    resultTab.classList.add('text-gray-500', 'border-transparent', 'hover:text-gray-700', 'hover:border-gray-300');
+                    resultTab.classList.remove('text-blue-600', 'border-blue-600');
+                    planContent.classList.remove('hidden');
+                    resultContent.classList.add('hidden');
+                } else { // 'result'
+                    resultTab.classList.add('text-blue-600', 'border-blue-600');
+                    resultTab.classList.remove('text-gray-500', 'border-transparent', 'hover:text-gray-700', 'hover:border-gray-300');
+                    planTab.classList.add('text-gray-500', 'border-transparent', 'hover:text-gray-700', 'hover:border-gray-300');
+                    planTab.classList.remove('text-blue-600', 'border-blue-600');
+                    resultContent.classList.remove('hidden');
+                    planContent.classList.add('hidden');
+                }
+            };
+
+            // イベントリスナー
+            planTab.addEventListener('click', () => switchTab('plan'));
+            resultTab.addEventListener('click', () => switchTab('result'));
+            resultDistanceInput.addEventListener('input', updatePaceDisplay);
+            resultTimeInput.addEventListener('input', updatePaceDisplay);
+
+            prevMonthBtn.addEventListener('click', () => {
+                currentDate.setMonth(currentDate.getMonth() - 1);
+                generateCalendar(currentDate);
+            });
+
+            nextMonthBtn.addEventListener('click', () => {
+                currentDate.setMonth(currentDate.getMonth() + 1);
+                generateCalendar(currentDate);
+            });
+            
+            todayBtn.addEventListener('click', () => {
+                currentDate = new Date();
+                generateCalendar(currentDate);
+            });
+
+            closeModalBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+
+            logForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const date = logDateInput.value;
+
+                const hasValue = planDistanceInput.value || planTimeInput.value || planMemoInput.value || 
+                                 resultDistanceInput.value || resultTimeInput.value || resultMemoInput.value;
+
+                if (hasValue) {
+                    runningLogs[date] = {
+                        plan_distance: planDistanceInput.value,
+                        plan_time: planTimeInput.value,
+                        plan_memo: planMemoInput.value,
+                        result_distance: resultDistanceInput.value,
+                        result_time: resultTimeInput.value,
+                        result_memo: resultMemoInput.value,
+                    };
+                } else {
+                    // 全てのフィールドが空なら記録を削除
+                    delete runningLogs[date];
+                }
+                saveLogs();
+                generateCalendar(currentDate);
+                closeModal();
+            });
+            
+            deleteLogBtn.addEventListener('click', () => {
+                const date = logDateInput.value;
+                if (confirm(`${date}の記録を本当に削除しますか？`)) {
+                    delete runningLogs[date];
+                    saveLogs();
+                    generateCalendar(currentDate);
+                    closeModal();
+                }
+            });
+
+            // 初期化
+            loadLogs();
+            generateCalendar(currentDate);
+        });
+    </script>
+</body>
+</html>
+
